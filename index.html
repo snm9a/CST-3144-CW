@@ -1,775 +1,248 @@
 <!DOCTYPE html>
 <html lang="en">
-
 <head>
-
     <meta charset="UTF-8">
-
-    <meta name="viewport"
-          content="width=device-width, initial-scale=1">
-
+    <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>After-School Lessons</title>
-
-    <!-- CSS -->
     <link rel="stylesheet" href="style.css">
-
-    <!-- Vue.js -->
     <script src="https://unpkg.com/vue@2.7.16/dist/vue.js"></script>
-
 </head>
-
-
 <body>
-
 <div id="app" v-cloak>
 
     <h1>{{ sitename }}</h1>
-
-    <p class="intro-text">
-        Find a new interest. Learn a new skill.
-        Make your afternoon count.
-    </p>
-
-
-    <!-- MAIN NAVIGATION -->
+    <p class="intro-text">Find a new interest. Learn a new skill. Make your afternoon count.</p>
 
     <div class="page-controls">
-
-        <button
-            type="button"
-            v-on:click="showLessons = !showLessons"
-            :disabled="cart.length === 0">
-
-            {{ showLessons ? 'View Cart' : 'Back to Lessons' }}
-
-            ({{ cartItemCount }})
-
+        <button type="button" v-on:click="showLessons = !showLessons" :disabled="cart.length === 0">
+            {{ showLessons ? 'View Cart' : 'Back to Lessons' }} ({{ cartItemCount }})
         </button>
-
     </div>
 
-
-    <!-- SUCCESS MESSAGE -->
-
-    <div
-        class="notice-box"
-        v-if="checkoutMessage"
-        role="status">
-
-        <h2>
-            Booking confirmed ✓
-        </h2>
-
-        <p>
-            {{ checkoutMessage }}
+    <div class="notice-box" v-if="checkoutMessage" role="status">
+        <h2>Booking confirmed ✓</h2>
+        <p v-if="lastOrder" class="order-reference">
+            Order number: <strong>{{ lastOrder.reference }}</strong>
         </p>
-
-        <button
-            type="button"
-            v-on:click="checkoutMessage = ''">
-
-            Close message
-
-        </button>
-
+        <p>{{ checkoutMessage }}</p>
+        <ul v-if="lastOrder" class="order-lines">
+            <li v-for="line in lastOrder.lines" :key="line.topic">
+                <span>{{ line.topic }} × {{ line.quantity }}</span>
+                <strong>{{ line.subtotal }} AED</strong>
+            </li>
+        </ul>
+        <button type="button" v-on:click="closeConfirmation">Close message</button>
     </div>
-
-
-    <!-- LESSON PAGE -->
 
     <div v-if="showLessons">
 
-        <!-- SEARCH -->
+        <div class="search-panel">
+            <label for="searchText">Search lessons</label>
+            <input id="searchText" type="search" v-model="searchText" placeholder="Subject, location, price or spaces">
+        </div>
 
         <div class="search-panel">
-
-            <label for="searchText">
-                Search lessons
-            </label>
-
-            <input
-                id="searchText"
-                type="search"
-                v-model="searchText"
-                placeholder="Subject, location, price or spaces">
-
+            <label for="teacher">Teacher</label>
+            <select id="teacher" v-model="selectedTeacher">
+                <option value="">All teachers</option>
+                <option v-for="teacher in teachers" :key="teacher._id" :value="teacher._id">
+                    {{ teacher.firstName }} {{ teacher.lastName }}
+                </option>
+            </select>
         </div>
-
-
-        <!-- SORT -->
 
         <div class="sort-panel">
-
-            <label for="sortBy">
-                Sort by:
-            </label>
-
-            <select
-                id="sortBy"
-                v-model="sortBy">
-
-                <option value="subject">
-                    Subject
-                </option>
-
-                <option value="location">
-                    Location
-                </option>
-
-                <option value="price">
-                    Price
-                </option>
-
-                <option value="spaces">
-                    Spaces
-                </option>
-
+            <label for="sortBy">Sort by:</label>
+            <select id="sortBy" v-model="sortBy">
+                <option value="topic">Subject</option>
+                <option value="location">Location</option>
+                <option value="price">Price</option>
+                <option value="space">Spaces</option>
             </select>
-
-
-            <label for="sortOrder">
-                Order:
-            </label>
-
-            <select
-                id="sortOrder"
-                v-model="sortOrder">
-
-                <option value="asc">
-                    Ascending
-                </option>
-
-                <option value="desc">
-                    Descending
-                </option>
-
+            <label for="sortOrder">Order:</label>
+            <select id="sortOrder" v-model="sortOrder">
+                <option value="asc">Ascending</option>
+                <option value="desc">Descending</option>
             </select>
-
         </div>
 
-
-        <p>
-            Showing
-            <strong>{{ sortedLessons.length }}</strong>
-            lessons.
-        </p>
-
-
-        <p v-if="sortedLessons.length === 0">
-
-            No lessons match your search.
-
-        </p>
-
-
-        <!-- LESSON CARDS -->
+        <p v-if="loadingMessage">{{ loadingMessage }}</p>
+        <p>Showing <strong>{{ sortedLessons.length }}</strong> lessons.</p>
+        <p v-if="sortedLessons.length === 0 && !loadingMessage">No lessons match your search.</p>
 
         <div class="activity-board">
+            <div class="course-tile" v-for="lesson in sortedLessons" :key="lesson._id" :class="'tone-' + ((lesson.id - 1) % 5)">
+                <img class="lesson-picture" :src="apiUrl + '/' + lesson.image" :alt="lesson.topic + ' illustration'" width="500" height="400">
+                <h2>{{ lesson.topic }}</h2>
+                <p>Location: <strong>{{ lesson.location }}</strong></p>
+                <p>Price: <strong>{{ lesson.price }} AED</strong></p>
 
-            <div
-                class="course-tile"
-                v-for="lesson in sortedLessons"
-                :key="lesson.id"
-                :class="'tone-' + ((lesson.id - 1) % 5)">
-
-                <img
-                    class="lesson-picture"
-                    :src="lesson.image"
-                    :alt="lesson.subject + ' illustration'"
-                    width="500"
-                    height="400">
-
-                <h2>
-                    {{ lesson.subject }}
-                </h2>
-
-                <p>
-                    Location:
-                    <strong>
-                        {{ lesson.location }}
-                    </strong>
-                </p>
-
-                <p>
-                    Price:
-                    <strong>
-                        {{ lesson.price }} AED
-                    </strong>
-                </p>
-
-
-                <!-- AVAILABILITY -->
-
-                <div
-                    class="space-panel"
-                    :class="{
-                        'low-spaces':
-                            lesson.spaces > 0 &&
-                            lesson.spaces <= 2,
-
-                        'no-spaces':
-                            lesson.spaces === 0
-                    }">
-
+                <div class="space-panel" :class="{ 'low-spaces': lesson.space > 0 && lesson.space <= 2, 'no-spaces': lesson.space === 0 }">
                     <div class="space-top">
-
-                        <span class="space-heading">
-                            Availability
-                        </span>
-
+                        <span class="space-heading">Availability</span>
                         <span class="space-status">
-
-                            {{
-                                lesson.spaces === 0
-                                    ? 'Fully booked'
-                                    : lesson.spaces <= 2
-                                        ? 'Almost full'
-                                        : 'Open for booking'
-                            }}
-
+                            {{ lesson.space === 0 ? 'Fully booked' : lesson.space <= 2 ? 'Almost full' : 'Open for booking' }}
                         </span>
-
                     </div>
-
-
                     <div class="space-amount">
-
-                        <strong class="space-number">
-                            {{ lesson.spaces }}
-                        </strong>
-
-                        <span class="space-caption">
-
-                            {{
-                                lesson.spaces === 1
-                                    ? 'space left'
-                                    : 'spaces left'
-                            }}
-
-                        </span>
-
+                        <strong class="space-number">{{ lesson.space }}</strong>
+                        <span class="space-caption">{{ lesson.space === 1 ? 'space left' : 'spaces left' }}</span>
                     </div>
-
-
-                    <div
-                        class="space-markers"
-                        aria-hidden="true">
-
-                        <span
-                            v-for="marker in 5"
-                            :key="marker"
-                            class="space-marker"
-                            :class="{
-                                'is-open':
-                                    marker <= lesson.spaces
-                            }">
-
-                        </span>
-
+                    <div class="space-markers" aria-hidden="true">
+                        <span v-for="marker in 5" :key="marker" class="space-marker" :class="{ 'is-open': marker <= lesson.space }"></span>
                     </div>
-
-
-                    <div
-                        v-if="spaceChanges[lesson.id]"
-                        class="space-change"
-                        :class="{
-                            decreased:
-                                spaceChanges[lesson.id].delta < 0,
-
-                            increased:
-                                spaceChanges[lesson.id].delta > 0
-                        }">
-
-                        <strong>
-
-                            {{
-                                spaceChanges[lesson.id].delta > 0
-                                    ? '+1'
-                                    : '−1'
-                            }}
-
-                        </strong>
-
-                        <span>
-
-                            Last change:
-
-                            {{ spaceChanges[lesson.id].before }}
-
-                            →
-
-                            {{ lesson.spaces }}
-
-                            {{
-                                spaceChanges[lesson.id].delta > 0
-                                    ? '— space restored'
-                                    : '— added to cart'
-                            }}
-
-                        </span>
-
-                    </div>
-
                 </div>
 
-
-                <button
-                    type="button"
-                    v-on:click="addToCart(lesson)"
-                    :disabled="lesson.spaces === 0">
-
-                    {{
-                        lesson.spaces === 0
-                            ? 'Fully Booked'
-                            : 'Add to Cart'
-                    }}
-
+                <button type="button" v-on:click="addToCart(lesson)" :disabled="lesson.space === 0">
+                    {{ lesson.space === 0 ? 'Fully Booked' : 'Add to Cart' }}
                 </button>
-
             </div>
-
         </div>
-
     </div>
-
-
-    <!-- CART PAGE -->
 
     <div v-else>
 
         <div class="cart-header">
-
-            <h2>
-                Your Cart
-            </h2>
-
+            <h2>Your Cart</h2>
             <p>
-
-                You selected
-
-                <strong>
-                    {{ cartItemCount }}
-                </strong>
-
-                {{
-                    cartItemCount === 1
-                        ? 'space'
-                        : 'spaces'
-                }}
-
-                across
-
-                <strong>
-                    {{ groupedCart.length }}
-                </strong>
-
-                {{
-                    groupedCart.length === 1
-                        ? 'activity'
-                        : 'activities'
-                }}.
-
+                You selected <strong>{{ cartItemCount }}</strong> {{ cartItemCount === 1 ? 'space' : 'spaces' }}
+                across <strong>{{ groupedCart.length }}</strong> {{ groupedCart.length === 1 ? 'activity' : 'activities' }}.
             </p>
-
         </div>
 
-
-        <!-- EMPTY CART -->
-
-        <div
-            class="empty-cart"
-            v-if="cart.length === 0">
-
-            <h2>
-                Your cart is empty
-            </h2>
-
-            <p>
-                Explore the lessons and choose
-                an activity you would like to book.
-            </p>
-
-            <button
-                type="button"
-                v-on:click="showLessons = true">
-
-                Browse Lessons
-
-            </button>
-
+        <div class="empty-cart" v-if="cart.length === 0">
+            <h2>Your cart is empty</h2>
+            <p>Explore the lessons and choose an activity you would like to book.</p>
+            <button type="button" v-on:click="showLessons = true">Browse Lessons</button>
         </div>
-
-
-        <!-- CART CONTENT -->
 
         <div v-else>
-
             <div class="activity-board">
-
-                <div
-                    class="course-tile"
-                    v-for="item in groupedCart"
-                    :key="item.lesson.id"
-                    :class="'tone-' + ((item.lesson.id - 1) % 5)">
-
-                    <img
-                        class="lesson-picture"
-                        :src="item.lesson.image"
-                        :alt="item.lesson.subject + ' illustration'"
-                        width="500"
-                        height="400">
-
-                    <h2>
-                        {{ item.lesson.subject }}
-                    </h2>
-
-                    <p>
-                        Location:
-                        <strong>
-                            {{ item.lesson.location }}
-                        </strong>
-                    </p>
-
-                    <p>
-                        Price per space:
-                        <strong>
-                            {{ item.lesson.price }} AED
-                        </strong>
-                    </p>
-
-
+                <div class="course-tile" v-for="item in groupedCart" :key="item.lesson._id" :class="'tone-' + ((item.lesson.id - 1) % 5)">
+                    <img class="lesson-picture" :src="apiUrl + '/' + item.lesson.image" :alt="item.lesson.topic + ' illustration'" width="500" height="400">
+                    <h2>{{ item.lesson.topic }}</h2>
+                    <p>Location: <strong>{{ item.lesson.location }}</strong></p>
+                    <p>Price per space: <strong>{{ item.lesson.price }} AED</strong></p>
                     <div class="quantity-panel">
-
                         <div class="quantity-line">
-
-                            <span>
-                                Quantity
-                            </span>
-
-                            <strong>
-
-                                {{ item.quantity }}
-
-                                {{
-                                    item.quantity === 1
-                                        ? 'space'
-                                        : 'spaces'
-                                }}
-
-                            </strong>
-
+                            <span>Quantity</span>
+                            <strong>{{ item.quantity }} {{ item.quantity === 1 ? 'space' : 'spaces' }}</strong>
                         </div>
-
-
                         <div class="quantity-line">
-
-                            <span>
-                                Lesson total
-                            </span>
-
-                            <strong>
-
-                                {{
-                                    item.lesson.price *
-                                    item.quantity
-                                }}
-
-                                AED
-
-                            </strong>
-
+                            <span>Lesson total</span>
+                            <strong>{{ item.lesson.price * item.quantity }} AED</strong>
                         </div>
-
                     </div>
-
-
-                    <button
-                        class="remove-one-button"
-                        type="button"
-                        v-on:click="
-                            removeOneFromCart(
-                                item.lesson.id
-                            )
-                        ">
-
-                        Remove one space
-
-                    </button>
-
+                    <button class="remove-one-button" type="button" v-on:click="removeOneFromCart(item.lesson._id)">Remove one space</button>
                 </div>
-
             </div>
 
-
-            <!-- CART SUMMARY -->
-
-            <div class="cart-total-box">
-
-                <p>
-                    Selected spaces:
-                    <strong>
-                        {{ cartItemCount }}
-                    </strong>
-                </p>
-
-                <p>
-                    Different activities:
-                    <strong>
-                        {{ groupedCart.length }}
-                    </strong>
-                </p>
-
-                <h3 class="cart-total-price">
-
-                    Total:
-                    {{ cartTotal }} AED
-
-                </h3>
-
-            </div>
-
-
-            <!-- CHECKOUT -->
-
-            <div class="checkout-box">
-
-                <p class="checkout-label">
-                    READY TO BOOK?
-                </p>
-
-                <h2>
-                    Complete your booking
-                </h2>
-
-                <p class="checkout-description">
-                    Enter your details below to confirm
-                    the activities you selected.
-                </p>
-
-
-                <div class="checkout-summary">
-
-                    <div class="checkout-summary-row">
-
-                        <span>
-                            Activities
-                        </span>
-
-                        <strong>
-                            {{ groupedCart.length }}
-                        </strong>
-
+            <div class="ticket">
+                <div class="ticket-stub">
+                    <p class="ticket-label">Your booking</p>
+                    <ul class="ticket-lines">
+                        <li v-for="item in groupedCart" :key="'sum-' + item.lesson._id">
+                            <span>{{ item.lesson.topic }} <small>× {{ item.quantity }}</small></span>
+                            <strong>{{ item.lesson.price * item.quantity }} AED</strong>
+                        </li>
+                    </ul>
+                    <div class="ticket-total">
+                        <span>Total</span>
+                        <strong>{{ cartTotal }} AED</strong>
                     </div>
-
-                    <div class="checkout-summary-row">
-
-                        <span>
-                            Selected spaces
-                        </span>
-
-                        <strong>
-                            {{ cartItemCount }}
-                        </strong>
-
-                    </div>
-
-                    <div
-                        class="
-                            checkout-summary-row
-                            checkout-summary-total
-                        ">
-
-                        <span>
-                            Total
-                        </span>
-
-                        <strong>
-                            {{ cartTotal }} AED
-                        </strong>
-
-                    </div>
-
                 </div>
 
+                <form class="ticket-form" v-on:submit.prevent="checkout" novalidate>
+                    <h2>Almost there</h2>
+                    <p class="ticket-hint">Name and phone are all we need. The rest is optional.</p>
 
-                <form
-                    v-on:submit.prevent="checkout"
-                    novalidate>
+                    <label class="ticket-field" :class="{ 'is-valid': validName, 'is-invalid': customerName.length > 0 && !validName }">
+                        <span>Name</span>
+                        <input id="customerName" type="text" v-model="customerName" placeholder="Sara Ahmed" autocomplete="name">
+                    </label>
+                    <p class="field-error" v-if="customerName.length > 0 && !validName">Letters and spaces only.</p>
 
-                    <div class="form-field">
+                    <label class="ticket-field" :class="{ 'is-valid': validPhone, 'is-invalid': customerPhone.length > 0 && !validPhone }">
+                        <span>Phone</span>
+                        <input id="customerPhone" type="tel" inputmode="numeric" v-model="customerPhone" placeholder="0501234567" autocomplete="tel">
+                    </label>
+                    <p class="field-error" v-if="customerPhone.length > 0 && !validPhone">Numbers only.</p>
 
-                        <label for="customerName">
-                            Full Name *
+                    <p class="ticket-section">Optional details</p>
+
+                    <label class="ticket-field" :class="{ 'is-valid': customerEmail.trim() !== '' && validEmail, 'is-invalid': !validEmail }">
+                        <span>Email</span>
+                        <input id="customerEmail" type="email" v-model="customerEmail" placeholder="sara@example.com" autocomplete="email">
+                    </label>
+                    <p class="field-error" v-if="!validEmail">Please enter a valid email.</p>
+
+                    <div class="ticket-row">
+                        <label class="ticket-field">
+                            <span>Country</span>
+                            <select id="country" v-model="country" autocomplete="country-name">
+                                <option v-for="name in countries" :key="name" :value="name">{{ name }}</option>
+                            </select>
                         </label>
-
-                        <input
-                            id="customerName"
-                            type="text"
-                            v-model="customerName"
-                            placeholder="Enter your full name">
-
-                        <p class="field-note">
-                            Letters and spaces only.
-                        </p>
-
-                        <p
-                            class="field-error"
-                            v-if="
-                                customerName.length > 0 &&
-                                !validName
-                            ">
-
-                            Please enter a valid name.
-
-                        </p>
-
+                        <label class="ticket-field">
+                            <span>City</span>
+                            <select id="city" v-if="cities.length > 0" v-model="city" autocomplete="address-level2">
+                                <option value="">Choose a city</option>
+                                <option v-for="name in cities" :key="name" :value="name">{{ name }}</option>
+                            </select>
+                            <input id="city" v-else type="text" v-model="city" placeholder="Type your city" autocomplete="address-level2">
+                        </label>
                     </div>
 
+                    <label class="ticket-field">
+                        <span>Address</span>
+                        <input id="address" type="text" v-model="address" placeholder="Building, street, area" autocomplete="street-address">
+                    </label>
 
-                    <div class="form-field">
+                    <label class="ticket-field ticket-field-short" :class="{ 'is-invalid': !validZip }">
+                        <span>Zip code</span>
+                        <input id="zipCode" type="text" v-model="zipCode" placeholder="Optional" autocomplete="postal-code">
+                    </label>
+                    <p class="field-error" v-if="!validZip">3 to 10 letters or numbers.</p>
 
-                        <label for="customerPhone">
-                            Phone Number *
-                        </label>
+                    <label class="ticket-field">
+                        <span>Note</span>
+                        <textarea id="notes" v-model="notes" rows="2" maxlength="200" placeholder="Anything the teacher should know? (allergies, level...)"></textarea>
+                    </label>
 
-                        <input
-                            id="customerPhone"
-                            type="tel"
-                            inputmode="numeric"
-                            v-model="customerPhone"
-                            placeholder="Example: 0501234567">
+                    <p class="field-error" v-if="checkoutError" role="alert">{{ checkoutError }}</p>
 
-                        <p class="field-note">
-                            Numbers only.
-                        </p>
-
-                        <p
-                            class="field-error"
-                            v-if="
-                                customerPhone.length > 0 &&
-                                !validPhone
-                            ">
-
-                            Please enter numbers only.
-
-                        </p>
-
-                    </div>
-
-
-                    <button
-                        class="confirm-booking"
-                        type="submit"
-                        :disabled="!canCheckout">
-
-                        Confirm Booking
-
+                    <button class="confirm-booking" type="submit" :disabled="!canCheckout || placingOrder">
+                        {{ placingOrder ? 'Booking...' : 'Checkout' }}
                     </button>
-
-
-                    <button
-                        class="continue-browsing"
-                        type="button"
-                        v-on:click="showLessons = true">
-
-                        Continue Browsing
-
-                    </button>
-
+                    <button class="continue-browsing" type="button" v-on:click="showLessons = true">Keep browsing</button>
                 </form>
-
             </div>
-
         </div>
-
     </div>
 
-
-    <!-- FOOTER -->
-
     <footer class="website-footer">
-
         <div class="footer-content">
-
             <div class="footer-about">
-
-                <h2>
-                    After-School Lessons
-                </h2>
-
-                <p>
-                    More ways to learn.
-                    More interests to discover.
-                    Explore academic, creative and
-                    sporting activities across Dubai.
-                </p>
-
-                <span class="footer-badge">
-                    Make time for something new.
-                </span>
-
+                <h2>After-School Lessons</h2>
+                <p>More ways to learn. More interests to discover. Explore academic, creative and sporting activities across Dubai.</p>
+                <span class="footer-badge">Make time for something new.</span>
             </div>
-
-
             <div>
-
-                <h3>
-                    Explore
-                </h3>
-
+                <h3>Explore</h3>
                 <ul>
-
-                    <li>
-                        <a href="#app">
-                            Browse lessons
-                        </a>
-                    </li>
-
-                    <li>
-                        <a href="#app">
-                            Booking
-                        </a>
-                    </li>
-
+                    <li><a href="#app" v-on:click="showLessons = true">Browse lessons</a></li>
+                    <li><a href="#app" v-on:click="openCart">Your cart</a></li>
                 </ul>
-
             </div>
-
-
             <div>
-
-                <h3>
-                    Get in touch
-                </h3>
-
-                <p class="footer-contact-text">
-                    Questions about a lesson
-                    or your booking?
-                </p>
-
-                <a href="mailto:YOUR_EMAIL@example.com">
-                    Email our team ↗
-                </a>
-
+                <h3>Get in touch</h3>
+                <p class="footer-contact-text">Questions about a lesson or your booking? Ask at the reception of any of our centres.</p>
             </div>
-
         </div>
-
-
-        <div class="footer-bottom">
-
-            After-School Lessons · Dubai
-
-        </div>
-
+        <div class="footer-bottom">After-School Lessons · Dubai</div>
     </footer>
 
 </div>
-
-
-<!-- YOUR JAVASCRIPT FILE -->
 <script src="app.js"></script>
-
 </body>
-
 </html>
